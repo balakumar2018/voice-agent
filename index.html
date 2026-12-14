@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Voice AI Agent</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f3f6fc;
+            color: #18243b;
+            margin: 0;
+            padding: 24px
+        }
+
+        main {
+            max-width: 720px;
+            margin: auto;
+            background: white;
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 8px 30px #1b35511a
+        }
+
+        h1 {
+            margin-top: 0
+        }
+
+        #log {
+            height: 340px;
+            overflow: auto;
+            border: 1px solid #dae1ee;
+            border-radius: 12px;
+            padding: 14px;
+            margin: 20px 0;
+            white-space: pre-wrap
+        }
+
+        .item {
+            padding: 10px;
+            margin: 8px 0;
+            background: #eef4ff;
+            border-radius: 10px
+        }
+
+        .assistant {
+            background: #eff8f1
+        }
+
+        form {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        input {
+            flex: 1;
+            min-width: 150px;
+            padding: 12px;
+            border: 1px solid #9ba9c0;
+            border-radius: 8px
+        }
+
+        button {
+            border: 0;
+            border-radius: 8px;
+            padding: 12px;
+            background: #205bd7;
+            color: white;
+            cursor: pointer
+        }
+
+        button:disabled {
+            opacity: .5
+        }
+
+        #status {
+            min-height: 24px;
+            color: #465570
+        }
+
+        small {
+            color: #53627c
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>🎙️ Voice AI Agent</h1>
+        <p>Talk or type to your AI assistant. Spoken responses use your browser's voice.</p><small>AI-generated replies.
+            Microphone support varies by browser; Chrome is recommended.</small>
+        <div id="log" role="log" aria-live="polite"></div>
+        <form id="form"><input id="text" aria-label="Your message" placeholder="Ask me anything..." maxlength="4000"
+                required><button id="send">Send</button><button id="mic" type="button">🎤 Speak</button><button
+                id="stop" type="button">Stop audio</button></form>
+        <p id="status" role="status"></p>
+    </main>
+    <script>const log = document.querySelector('#log'), text = document.querySelector('#text'), status = document.querySelector('#status'), form = document.querySelector('#form'), send = document.querySelector('#send'), mic = document.querySelector('#mic'); const history = []; function add(role, value) { const e = document.createElement('div'); e.className = 'item ' + (role === 'assistant' ? 'assistant' : ''); e.textContent = (role === 'user' ? 'You: ' : 'AI: ') + value; log.append(e); log.scrollTop = log.scrollHeight; } function speak(value) { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(value); u.rate = 1; speechSynthesis.speak(u); } form.addEventListener('submit', async e => { e.preventDefault(); const message = text.value.trim(); if (!message) return; text.value = ''; add('user', message); send.disabled = true; mic.disabled = true; status.textContent = 'Thinking...'; try { const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, history }) }); const data = await res.json(); if (!res.ok) throw Error(data.detail || 'Request failed'); add('assistant', data.reply); history.push({ role: 'user', content: message }, { role: 'assistant', content: data.reply }); if (history.length > 20) history.splice(0, history.length - 20); speak(data.reply); status.textContent = 'Ready'; } catch (err) { status.textContent = 'Error: ' + err.message; } finally { send.disabled = false; mic.disabled = false; text.focus(); } }); const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition; if (Recognition) { const recognition = new Recognition(); recognition.lang = 'en-US'; recognition.interimResults = false; recognition.onresult = e => { text.value = e.results[0][0].transcript; form.requestSubmit(); }; recognition.onerror = e => { status.textContent = 'Microphone error: ' + e.error; mic.disabled = false; }; recognition.onend = () => { mic.disabled = false; }; mic.addEventListener('click', () => { try { recognition.start(); status.textContent = 'Listening...'; mic.disabled = true; } catch (e) { status.textContent = e.message; mic.disabled = false; } }); } else { mic.disabled = true; status.textContent = 'Speech recognition unavailable in this browser. You can type instead.'; } document.querySelector('#stop').addEventListener('click', () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); });</script>
+</body>
+
+</html>
